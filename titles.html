@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12382f">
+<title>标题与封面文案 - 爆点罗盘</title>
+<meta name="description" content="生成标题、封面短句和视频开头吸引语。">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+<script type="module" src="assets/js/pages/titles.js"></script>
+</head>
+<body data-page="titles">
+<header id="site-header"></header>
+<main>
+<div class="wrap tool">
+<div class="page-head"><h1>标题与封面文案</h1><p>一个主题，同时拿到标题、封面字和开场第一句。</p></div>
+<div class="cols">
+<form id="form" class="panel" novalidate>
+<div class="field"><label for="theme">内容主题</label><input id="theme" name="theme" maxlength="30" placeholder="例如：空气炸锅做鸡翅" autocomplete="off" required></div><fieldset><legend>发布平台</legend><div class="chips"><label class="chip"><input type="radio" name="platform" value="抖音" checked><span>抖音</span></label><label class="chip"><input type="radio" name="platform" value="小红书"><span>小红书</span></label><label class="chip"><input type="radio" name="platform" value="视频号"><span>视频号</span></label><label class="chip"><input type="radio" name="platform" value="B站"><span>B站</span></label></div></fieldset><fieldset><legend>标题风格</legend><div class="chips"><label class="chip"><input type="radio" name="style" value="干货实用" checked><span>干货实用</span></label><label class="chip"><input type="radio" name="style" value="提问好奇"><span>提问好奇</span></label><label class="chip"><input type="radio" name="style" value="避坑提醒"><span>避坑提醒</span></label><label class="chip"><input type="radio" name="style" value="经历分享"><span>经历分享</span></label><label class="chip"><input type="radio" name="style" value="清单合集"><span>清单合集</span></label><label class="chip"><input type="radio" name="style" value="轻松口语"><span>轻松口语</span></label></div></fieldset>
+<p id="error" class="error" role="alert" hidden></p>
+<button type="submit" class="btn primary">生成文案</button>
+<p class="fine">本工具按内置模板和规则组合生成，不联网、不读取平台实时热点。发布前请自行核对和修改。</p>
+</form>
+<section class="results" aria-live="polite">
+<div id="toolbar" class="toolbar" hidden><h2>生成结果</h2><div><button type="button" class="btn small" id="again">换一批</button> <button type="button" class="btn small" id="copy-all">复制全部</button></div></div>
+<div id="output"><p class="empty">填好主题，点“生成文案”。</p></div>
+</section>
+</div>
+</div>
+</main>
+<footer id="site-footer"></footer>
+<noscript><p class="wrap">请开启浏览器的 JavaScript 后使用。</p></noscript>
+</body>
+</html>
