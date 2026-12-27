@@ -1,4 +1,5 @@
 // 全站公共部分：导航、页脚、复制、表单和结果渲染。
+export const WECHAT = 'yishijiedejianshang7';
 const page = typeof document !== 'undefined' ? document.body.dataset.page : '';
 const NAV = [['index', '首页', '首页'], ['topics', '选题', '选题灵感'], ['titles', '标题', '标题封面'], ['script', '脚本', '视频脚本'], ['rewrite', '改写', '内容改写']];
 const href = (p) => (p === 'index' ? 'index.html' : `${p}.html`);
@@ -100,6 +101,10 @@ if (page) {
     el('div', { class: 'top' }, el('div', { class: 'wrap' },
       el('a', { class: 'brand', href: 'index.html' }, el('img', { src: page === '404' ? '/assets/favicon.svg' : 'assets/favicon.svg', alt: '' }), '爆点罗盘'),
       el('nav', { 'aria-label': '主导航' }, NAV.slice(1).map(([p, , long]) => link(p, long, 't')), link('guide', '创作指南'), link('about', '关于我们')))));
+  // 首页和关于页显示联系方式
+  for (const box of document.querySelectorAll('[data-contact]')) {
+    box.append(el('h3', {}, '联系我'), el('p', {}, '有问题或建议，欢迎加微信：', el('strong', {}, WECHAT)), copyButton(WECHAT, '复制微信号'));
+  }
   document.getElementById('site-footer').append(
     el('p', { class: 'foot' }, '爆点罗盘 · 内容由模板生成，发布前请核对 · ', el('a', { href: 'about.html' }, '隐私与开源说明')));
   document.body.append(el('nav', { class: 'tabs', 'aria-label': '工具导航' }, NAV.map(([p, short]) => link(p, short))));
