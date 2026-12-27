@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12382f">
-<title>多平台内容改写 - 爆点罗盘</title>
+<title>多平台格式适配助手 - 爆点罗盘</title>
 <meta name="description" content="把一段原始内容按小红书、抖音、视频号、B站的习惯重新排版。">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -14,17 +14,17 @@
 <header id="site-header"></header>
 <main>
 <div class="wrap tool">
-<div class="page-head"><h1>多平台内容改写</h1><p>贴一段原文，按各平台的习惯重新组织。</p></div>
+<div class="page-head"><h1>多平台格式适配助手</h1><p>贴一段原文，按各平台的习惯重新排版。规则整理，不是 AI 语义改写，不会换说法。</p></div>
 <div class="cols">
 <form id="form" class="panel" novalidate>
 <div class="field"><label for="source">原始内容</label><textarea id="source" name="source" rows="8" maxlength="3000" placeholder="把你写好的文字贴在这里，至少 20 个字" required></textarea></div><div class="field"><label for="title">主题 <small>选填</small></label><input id="title" name="title" maxlength="30" placeholder="不填则从原文里挑一句" autocomplete="off"></div><div class="field"><label for="tags">话题关键词 <small>选填</small></label><input id="tags" name="tags" maxlength="60" placeholder="用空格隔开，例如：收纳 租房" autocomplete="off"></div><fieldset><legend>目标平台（可多选）</legend><div class="chips"><label class="chip"><input type="checkbox" name="platform" value="小红书笔记" checked><span>小红书笔记</span></label><label class="chip"><input type="checkbox" name="platform" value="抖音口播" checked><span>抖音口播</span></label><label class="chip"><input type="checkbox" name="platform" value="视频号文案"><span>视频号文案</span></label><label class="chip"><input type="checkbox" name="platform" value="B站简介"><span>B站简介</span></label></div></fieldset>
 <p id="error" class="error" role="alert" hidden></p>
-<button type="submit" class="btn primary">开始改写</button>
-<p class="fine">内容只在你的浏览器里处理，不会上传。改写方式是重新分段、排序开头、补上引导语，不会像 AI 那样换说法，也不会编造原文没有的信息。</p>
+<button type="submit" class="btn primary">开始适配</button>
+<p class="fine">内容只在你的浏览器里处理，不会上传。这是规则整理：重新分段、排序开头、补上引导语，不会像 AI 那样换说法，也不会编造原文没有的信息。长文会附精简版结构。</p>
 </form>
 <section class="results" aria-live="polite">
 <div id="toolbar" class="toolbar" hidden><h2>生成结果</h2><div><button type="button" class="btn small" id="again">换一批</button> <button type="button" class="btn small" id="copy-all">复制全部</button></div></div>
-<div id="output"><p class="empty">贴上原文，点“开始改写”。</p></div>
+<div id="output"><p class="empty">贴上原文，点“开始适配”。</p></div>
 </section>
 </div>
 </div>

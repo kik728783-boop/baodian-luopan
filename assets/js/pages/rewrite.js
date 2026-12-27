@@ -11,8 +11,15 @@ setupTool({
     const list = await generate('rewrite', params, round);
     if (!list.length) return { nodes: [el('p', { class: 'empty' }, '原文里没有可处理的文字，请换一段内容。')], text: '' };
     return {
-      nodes: list.map((r) => resultCard(r.platform, r.text, el('span', { class: 'tag' }, `${r.length} 字`), el('p', { class: 'pre' }, r.text))),
-      text: list.map((r) => `===== ${r.platform} =====\n${r.text}`).join('\n\n'),
+      nodes: [
+        el('p', { class: 'note' }, '这是规则整理（分段、排序、补引导语），不是 AI 语义改写，不会换说法。'),
+        ...list.map((r) => resultCard(r.platform, r.text,
+          el('span', { class: 'tag' }, `${r.length} 字`),
+          el('p', { class: 'note' }, r.advice),
+          el('p', { class: 'pre' }, r.text),
+          ...(r.slim ? [el('div', { class: 'shot' }, `精简版结构：\n${r.slim}`)] : []))),
+      ],
+      text: list.map((r) => `===== ${r.platform}（${r.length}字） =====\n${r.text}${r.slim ? `\n\n【精简版结构】\n${r.slim}` : ''}`).join('\n\n'),
     };
   },
 });
