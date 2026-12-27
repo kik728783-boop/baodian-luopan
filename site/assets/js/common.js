@@ -34,7 +34,7 @@ export async function copyText(text) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch {
     // 部分手机内置浏览器不支持 clipboard API
-    const box = el('textarea', { readonly: '', style: 'position:fixed;top:0;opacity:0' });
+    const box = el('textarea', { readonly: '', class: 'offscreen' });
     box.value = text;
     document.body.append(box);
     box.select();
