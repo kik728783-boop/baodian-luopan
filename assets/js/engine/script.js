@@ -76,15 +76,18 @@ export function script({ theme, points, duration, style, platform }, round = 0) 
   }
   sections.push({ name: '结尾', say: close, shot: '人物近景收尾，屏幕保留要点清单', missing: false });
 
-  // 时间轴按实际口播字数分配，总时长=实际估算，不再拉满目标时长。
+  // 时间轴基于累计字数分配：每段边界=累计字数/语速取整，
+  // 各段首尾相接连续，分段时间总和恒等于估算总时长 estSec。
   const spokenOf = (x) => length(x.say.replace(/\s/g, ''));
   const totalChars = sections.reduce((a, x) => a + spokenOf(x), 0);
   const estSec = Math.max(1, Math.round(totalChars / CHARS_PER_SECOND));
+  let cumChars = 0;
   let from = 0;
   sections.forEach((x, i) => {
-    const dur = i === sections.length - 1 ? Math.max(1, estSec - from) : Math.max(x.missing ? 0 : 1, Math.round(spokenOf(x) / CHARS_PER_SECOND));
+    cumChars += spokenOf(x);
+    const to = i === sections.length - 1 ? estSec : Math.round((cumChars / Math.max(1, totalChars)) * estSec);
     x.from = from;
-    x.to = from + dur;
+    x.to = Math.max(from, to);
     from = x.to;
   });
 

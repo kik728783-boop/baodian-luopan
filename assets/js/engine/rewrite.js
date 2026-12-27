@@ -4,11 +4,10 @@ import { batch, hash, length } from './util.js';
 const FILLER = /^(?:(?:大家好|哈喽[啊呀]?)(?:[，,!！。~～\s]+|$)|(?:嗯+|呃+|那个|就是说|然后呢)[，,])+/;
 
 export function sentences(text) {
-  const seen = new Set();
+  // 默认保留原文：重复句子可能是用户有意强调，不自动去重删除。
   return (String(text).match(/[^。！？!?；;\n]+[。！？!?；;]*[”"』」）)]*/g) || [])
     .map((s) => s.trim().replace(FILLER, '').trim())
-    .filter((s) => /[\p{L}\p{N}]/u.test(s))
-    .filter((s) => (seen.has(s) ? false : (seen.add(s), true)));
+    .filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
 const standsAlone = (s) => (/[？?]$/.test(s) || /^(千万|记得|注意|别)/.test(s)) && length(s) >= 6 && length(s) <= 40;
@@ -44,9 +43,25 @@ export function rewrite({ source, title, tags, platform }, round = 0) {
   const words = String(tags || '').split(/[\s,，、#]+/).filter(Boolean).slice(0, 8);
   const hashtags = words.map((w) => `#${w}`).join(' ');
   const join = (parts) => parts.filter(Boolean).join('\n\n');
-  // 长文精简版结构：首句+关键句（最长3句）+结尾句，给用户自己删减的骨架。
-  const slimParts = sourceChars > 300 ? [theme, hook, ...[...rest].sort((a, b) => length(b) - length(a)).slice(0, 3), list[list.length - 1]] : [];
-  const slim = join([...new Set(slimParts)]);
+  // 长文精简版：保持原文顺序提取关键句，不按长度排序、不打乱叙事。
+  // 选取依据：首句、末句必留；中间句按信号打分（结论词/数字/含主题或标签词/问句），
+  // 取分高的至多3句，最后按原文下标排序输出。重复句不去重。
+  let slim = '';
+  if (sourceChars > 300 && list.length > 2) {
+    const keys = [title, ...words].filter(Boolean);
+    const scored = list.slice(1, -1).map((s, i) => {
+      let score = 0;
+      if (/(所以|因此|结论|最后|总之|记住|建议|关键|重点|其实)/.test(s)) score += 3;
+      if (/\d/.test(s)) score += 2;
+      if (keys.some((k) => k && s.includes(k))) score += 2;
+      if (/[？?]$/.test(s)) score += 1;
+      return { s, idx: i + 1, score };
+    });
+    const picked = scored.filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || a.idx - b.idx).slice(0, 3)
+      .sort((a, b) => a.idx - b.idx);
+    slim = join([theme, list[0], ...picked.map((x) => x.s), list[list.length - 1]]);
+  }
 
   const builders = {
     小红书笔记() {
@@ -74,7 +89,7 @@ export function rewrite({ source, title, tags, platform }, round = 0) {
     const text = builders[p]();
     const chars = length(text.replace(/\s/g, ''));
     let advice = `原文 ${sourceChars} 字，适配后 ${chars} 字。规则整理不换说法，发布前改成自己的话。`;
-    if (sourceChars > 300) advice += '原文较长，已附精简版结构（首句+关键句+结尾），建议删到平台适合的长度再发。';
+    if (sourceChars > 300) advice += '原文较长，已附按原文顺序提取的精简版（首句+关键句+结尾句），建议删到平台适合的长度再发。';
     if (p === '抖音口播') advice += `口播约 ${Math.round(chars / 4.5)} 秒。`;
     return { platform: p, text, length: chars, sourceChars, advice, slim };
   });
