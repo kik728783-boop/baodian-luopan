@@ -9,7 +9,22 @@ const DOMAINS = {
   生活: { check: '花费、耗时和适合的人', scene: '租房、收纳、出行', show: '改造前后的实拍' },
   教育: { check: '适合的年龄和阶段', scene: '课后、备考、亲子时间', show: '练习过程和记录表' },
   其他: { check: '前提条件和适合的人', scene: '你自己最熟悉的场合', show: '亲手操作的画面' },
+  AI创作: { check: '工具版本、生成成本和可复现性', scene: '屏幕录制生成过程，关键参数打码或标注', show: '生成前后对比和参数设置画面' },
 };
+// 关键词优先判领域：命中强特征就不用下拉默认值（如默认美食）；都不命中用通用场景，不强套。
+const DOMAIN_SIGNALS = [
+  ['AI创作', /AI短剧|AI漫剧|AI视频|数字人|AI绘画|AI生图|提示词|文生图|图生视频|AI配音|AI剪辑/i],
+  ['美食', /探店|小吃|饭店|餐馆|奶茶|咖啡|美食|做饭|菜谱|烘焙|空气炸锅|火锅|烧烤|面馆|早餐|晚饭/],
+  ['职场', /副业|接单|兼职|赚钱|职场|上班|面试|简历|升职|汇报|Excel|PPT|办公/i],
+  ['数码', /手机|电脑|耳机|平板|相机|数码|软件|App|键盘|显示器/i],
+  ['教育', /学习|考试|备考|英语|数学|孩子|亲子|考研|考公|背单词/],
+  ['生活', /租房|收纳|出行|旅行|搬家|装修|养宠|健身|减肥/],
+  ['知识科普', /科普|原理|为什么|冷知识|历史|科学/],
+];
+export function inferDomain(keyword) {
+  const hit = DOMAIN_SIGNALS.find(([, re]) => re.test(keyword || ''));
+  return hit ? hit[0] : null;
+}
 function domainTips(domain, keyword) {
   const d = { ...(DOMAINS[domain] || DOMAINS.其他) };
   if (/探店|小吃|饭店|餐馆|奶茶|咖啡/.test(keyword)) {
@@ -34,7 +49,7 @@ const ANGLES = [
   ['常见问题', '关于{k}，{a}可能想问的 3 个问题', '用问答降低理解门槛', ['挑 3 个{a}真实被问过的问题', '每个问题先给结论再解释', '邀请评论区继续提问']],
   ['前后对比', '{k}：改一个做法，前后差在哪', '用看得见的差别说话', ['先展示原来做{k}的做法和结果', '说明改了哪一处', '同样条件下展示新结果']],
   ['过程记录', '记录一次{k}的完整过程', '真实过程比结论更有说服力', ['开头交代{k}的目标和起点', '按时间顺序拍关键节点', '总结做对和做错的地方']],
-  ['省钱省力', '{k}怎么做更省事？给{a}的思路', '回应预算和时间有限的情况', ['说清{a}的限制条件（钱或时间）', '给出替代方案和取舍', '说明哪些地方不建议省']],
+  ['省钱省力', '{k}怎么做更省事？几个实在思路', '回应预算和时间有限的情况', ['说清{a}的限制条件（钱或时间）', '给出替代方案和取舍', '说明哪些地方不建议省']],
   ['误区澄清', '{k}的几个常见说法，靠谱吗', '先提观众听过的说法，再核实', ['列出 2 到 3 个关于{k}的常见说法', '逐个给依据和适用条件', '没有定论的地方直接说明']],
   ['场景解决', '{a}遇到{k}难题，可以这样处理', '绑定一个具体场景', ['描述{a}做{k}的场景和难点', '给出分步解决办法', '补充另一种情况怎么调整']],
   ['清单合集', '{k}相关的好用方法，一次整理给你', '方便收藏，之后查着用', ['按{a}的使用场景分成几组', '每项一句话说明适合谁', '标出你自己实际用过的']],
@@ -68,6 +83,10 @@ const DOMAIN_ANGLES = {
     ['选购指南', '{k}怎么选不踩坑，{a}看这条', '参数翻译成人话', ['说清{a}的真实需求', '参数逐项对比', '不同预算推荐']],
     ['隐藏功能', '{k}的隐藏功能，多数人没用过', '新鲜感驱动收藏', ['先演示效果', '一步步教开启', '提醒适用机型']],
   ],
+  AI创作: [
+    ['流程拆解', '{k}完整流程，{a}照着走一遍', '把生成过程录下来拆步骤', ['展示最终成品效果', '录屏拆每一步的设置', '标注容易翻车的参数']],
+    ['翻车复盘', '{k}翻车现场：这几处最容易出问题', '失败画面比成品更抓人', ['先放翻车片段', '逐处指出问题在哪', '改完再生成一遍对比']],
+  ],
 };
 
 const PLATFORM_TIPS = {
@@ -79,13 +98,15 @@ const PLATFORM_TIPS = {
 
 export function topics({ domain, keyword, platform, audience, custom }, round = 0) {
   const kw = String(keyword || '').trim();
-  const d = domainTips(domain, kw);
+  // 关键词判出领域就以它为准；判不出用通用（其他），不套下拉默认的美食等模板。
+  const effectiveDomain = inferDomain(kw) || '其他';
+  const d = domainTips(effectiveDomain, kw);
   // 受众不限就不硬塞“新手”；关键词已含受众词时不再重复拼接。
   let who = custom || (audience === '不限' ? '' : audience);
   if (who && kw.includes(who)) who = '';
   const whoText = who || '你';
-  const seed = hash([domain, kw, platform, whoText].join('|'));
-  const pool = [...(DOMAIN_ANGLES[domain] || []), ...ANGLES];
+  const seed = hash([effectiveDomain, kw, platform, whoText].join('|'));
+  const pool = [...(DOMAIN_ANGLES[effectiveDomain] || []), ...ANGLES];
   const { items, exhausted } = batchInfo(pool, seed, round, 6);
   const list = items.map(([angle, title, why, steps], i) => {
     let t = fill(title, { k: kw, a: whoText });
