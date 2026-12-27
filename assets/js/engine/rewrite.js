@@ -1,20 +1,18 @@
 import { batch, hash, length } from './util.js';
 
-// 问候语和口头禅后面必须跟标点才删，避免误删“大家好评”这类正文
+// 多平台格式适配：规则整理（分段/排序/补引导语），不是 AI 语义改写，不换说法、不编造。
 const FILLER = /^(?:(?:大家好|哈喽[啊呀]?)(?:[，,!！。~～\s]+|$)|(?:嗯+|呃+|那个|就是说|然后呢)[，,])+/;
 
-/** 按中英文句末标点和换行分句，不改动句子本身。 */
 export function sentences(text) {
+  const seen = new Set();
   return (String(text).match(/[^。！？!?；;\n]+[。！？!?；;]*[”"』」）)]*/g) || [])
     .map((s) => s.trim().replace(FILLER, '').trim())
-    .filter((s) => /[\p{L}\p{N}]/u.test(s));
+    .filter((s) => /[\p{L}\p{N}]/u.test(s))
+    .filter((s) => (seen.has(s) ? false : (seen.add(s), true)));
 }
 
-// 只有能独立成立的提问或提醒句才提到开头；其余情况保持原文顺序。
 const standsAlone = (s) => (/[？?]$/.test(s) || /^(千万|记得|注意|别)/.test(s)) && length(s) >= 6 && length(s) <= 40;
-
 const noEnd = (s) => s.replace(/[。；;]+$/, '');
-/** 取一个完整的短分句做标题；找不到就返回空，不从中间硬切。 */
 function shortTitle(s, max) {
   const clauses = s.split(/[，。！!？?；;：]|(?<!\d)[,:]|[,:](?!\d|\/\/)/)
     .map((x) => x.replace(/["“”『』「」]/g, '').trim())
@@ -33,10 +31,12 @@ export function rewrite({ source, title, tags, platform }, round = 0) {
   if (!list.length) return [];
   const seed = hash(source);
   const pick = (arr, offset) => batch(arr, seed + offset, round, 1)[0];
+  const sourceChars = length(String(source).replace(/\s/g, ''));
 
-  // 原文带引号时不调整顺序，以免引语和说话人分开
+  // 带引号或含指代词时不调序，避免指代错乱。
   const quoted = /["“”『』「」]/.test(source);
-  const found = quoted ? -1 : list.findIndex(standsAlone);
+  const referential = /(刚才|上面|这个方法|他说|她说|所以|因此|后来)/.test(source);
+  const found = quoted || referential ? -1 : list.findIndex(standsAlone);
   const chosen = found > 0 ? found : 0;
   const hook = list[chosen];
   const rest = list.filter((_, i) => i !== chosen);
@@ -44,16 +44,19 @@ export function rewrite({ source, title, tags, platform }, round = 0) {
   const words = String(tags || '').split(/[\s,，、#]+/).filter(Boolean).slice(0, 8);
   const hashtags = words.map((w) => `#${w}`).join(' ');
   const join = (parts) => parts.filter(Boolean).join('\n\n');
+  // 长文精简版结构：首句+关键句（最长3句）+结尾句，给用户自己删减的骨架。
+  const slimParts = sourceChars > 300 ? [theme, hook, ...[...rest].sort((a, b) => length(b) - length(a)).slice(0, 3), list[list.length - 1]] : [];
+  const slim = join([...new Set(slimParts)]);
 
   const builders = {
     小红书笔记() {
       const marks = pick(XHS_MARKS, 1);
       const groups = [];
       for (let i = 0; i < rest.length; i += 2) groups.push(rest.slice(i, i + 2).join('\n'));
+      // 标题不与正文首句重复：标题已是首句分句时正文不再重复整句开头由 hook 承担。
       return join([theme ? `${marks[0]}${theme}` : '', hook, groups.map((g, i) => `${marks[(i + 1) % marks.length]} ${g}`).join('\n\n'), pick(XHS_END, 2), hashtags]);
     },
     抖音口播() {
-      // 开头句单独列出，口播部分按停顿拆成短行
       const lines = rest.flatMap((x) => (length(x) > 22 ? x.split(/(?<=[，：])/) : [x])).map((x) => noEnd(x.replace(/[，,]$/, '')));
       return join([`【开头】${noEnd(hook)}`, lines.length ? `【口播】\n${lines.join('\n')}` : '', `【结尾】${pick(DY_END, 3)}`, hashtags]);
     },
@@ -69,6 +72,10 @@ export function rewrite({ source, title, tags, platform }, round = 0) {
 
   return (platform || []).filter((p) => builders[p]).map((p) => {
     const text = builders[p]();
-    return { platform: p, text, length: length(text.replace(/\s/g, '')) };
+    const chars = length(text.replace(/\s/g, ''));
+    let advice = `原文 ${sourceChars} 字，适配后 ${chars} 字。规则整理不换说法，发布前改成自己的话。`;
+    if (sourceChars > 300) advice += '原文较长，已附精简版结构（首句+关键句+结尾），建议删到平台适合的长度再发。';
+    if (p === '抖音口播') advice += `口播约 ${Math.round(chars / 4.5)} 秒。`;
+    return { platform: p, text, length: chars, sourceChars, advice, slim };
   });
 }

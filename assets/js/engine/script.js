@@ -1,4 +1,4 @@
-import { batch, fill, hash, length } from './util.js';
+import { batch, fill, hash, length, trimEnd } from './util.js';
 
 const DURATIONS = { '15秒': { sec: 15, parts: 1, max: 2 }, '30秒': { sec: 30, parts: 2, max: 3 }, '60秒': { sec: 60, parts: 3, max: 5 }, '3分钟': { sec: 180, parts: 5, max: 8 } };
 export const CHARS_PER_SECOND = 4.5;
@@ -25,9 +25,19 @@ const STYLES = {
     close: ['学会了没？没学会就再看一遍，不收费。', '{t}搞定，奖励自己一下。', '觉得有用就点个赞，让我知道你还醒着。'],
   },
 };
+// 没填要点时的待填提示：只出现在分段提纲区，绝不进入可复制口播稿。
 const SLOTS = ['最重要的一点是什么？为什么？', '具体怎么做？说出步骤、用量或时间', '容易做错的地方和正确做法', '一个你亲身遇到的例子', '效果怎么判断？展示结果', '什么情况下不适用', '需要准备的东西和花费', '给新手的一条建议'];
 const SHOTS = ['中景：人物正对镜头讲这一点', '特写：手部操作或关键物品', '俯拍：完整步骤过程', '对比画面：左右或前后', '屏幕录制或图示，配大字关键词', '近景：展示细节，停留 2 秒', '跟拍：在实际场景里走一遍', '结果展示：成品或数据截图'];
 const OPEN_SHOTS = ['先放结果画面 1 秒，再切人物近景', '人物近景开口，屏幕打出主题大字', '拍问题现场，镜头快速推近'];
+// 要点展开句式：把用户一句话要点组织成“观点+为什么/怎么做”的口播段，不编造事实。
+const EXPAND = [
+  (p, t) => `${p}。这一步别跳过，${t}成不成都看这里。`,
+  (p) => `${p}。照着做的时候慢一点，先确认对了再往下走。`,
+  (p) => `${p}。很多人卡就卡在这一步，提前知道能少返工。`,
+  (p, t) => `${p}。记住这个顺序，${t}就不会越做越乱。`,
+  (p) => `${p}。做完检查一遍，没问题再继续。`,
+  (p) => `${p}。这条记不住没关系，先收藏，动手时翻出来对照。`,
+];
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -39,47 +49,55 @@ export function script({ theme, points, duration, style, platform }, round = 0) 
   const { sec, parts, max } = DURATIONS[duration] || DURATIONS['60秒'];
   const s = STYLES[style] || STYLES.干货讲解;
   const all = parsePoints(points);
-  const own = all.slice(0, max);
+  // 不静默删除：超量要点全部保留进脚本并明确提示偏长，由用户决定删减或加时长。
+  const own = all;
+  const overflow = Math.max(0, all.length - max);
   const count = own.length || parts;
   const seed = hash([theme, duration, style, platform].join('|'));
   const pick = (list, offset) => batch(list, seed + offset, round, 1)[0];
   const shots = batch(SHOTS, seed + 3, round, SHOTS.length);
-  // 短视频没有时间念长结束语
   const end = sec < 60 ? '' : platform === 'B站' ? '觉得有帮助可以投币收藏。' : platform === '小红书' ? '记得收藏，方便下次翻。' : '';
-  const close = sec < 30 ? fill(pick(['就讲到这。', '先收藏再试。', '有问题评论区见。'], 4), {}) : fill(pick(s.close, 4), { t: theme }) + end;
+  const close = sec < 30 ? pick(['就讲到这。', '先收藏再试。', '有问题评论区见。'], 4) : fill(pick(s.close, 4), { t: theme }) + end;
 
-  const sections = [{ name: '开场', say: fill(pick(s.open, 1), { t: theme }), shot: pick(OPEN_SHOTS, 2) }];
+  const sections = [{ name: '开场', say: fill(pick(s.open, 1), { t: theme }), shot: pick(OPEN_SHOTS, 2), missing: false }];
+  const missing = [];
   for (let i = 0; i < count; i++) {
-    const lead = count === 1 ? '' : s.lead[i];
-    let body = `【要点${i + 1}：${SLOTS[i]}】`;
+    const lead = count === 1 ? '' : (s.lead[i] || `第${i + 1}点，`);
     if (own[i]) {
-      body = own[i].replace(/[，,、；;：:。.\s]+$/, '');
-      if (!/[！？!?]$/.test(body)) body += '。';
+      const core = trimEnd(own[i].replace(/^(第一步|接着|然后|最后|首先|其次)[，,、]?\s*/, ''));
+      const expanded = length(core) >= 28 ? `${core}。` : EXPAND[i % EXPAND.length](core, theme);
+      sections.push({ name: `正文 ${i + 1}`, say: lead + expanded, shot: shots[i % shots.length], missing: false });
+    } else {
+      // 待填段：say 为空，提示单独放 hint，口播稿和复制文本都不带占位符。
+      const hint = `待填要点${i + 1}：${SLOTS[i % SLOTS.length]}`;
+      missing.push(hint);
+      sections.push({ name: `正文 ${i + 1}（待填）`, say: '', hint, shot: shots[i % shots.length], missing: true });
     }
-    sections.push({ name: `正文 ${i + 1}`, say: lead + body, shot: shots[i % shots.length] });
   }
-  sections.push({ name: '结尾', say: close, shot: '人物近景收尾，屏幕保留要点清单' });
+  sections.push({ name: '结尾', say: close, shot: '人物近景收尾，屏幕保留要点清单', missing: false });
 
-  // 按每段字数分配时间，每段至少 1 秒
-  const weights = sections.map((x) => Math.max(length(x.say), 8));
-  const total = weights.reduce((a, b) => a + b, 0);
-  let used = 0, from = 0;
+  // 时间轴按实际口播字数分配，总时长=实际估算，不再拉满目标时长。
+  const spokenOf = (x) => length(x.say.replace(/\s/g, ''));
+  const totalChars = sections.reduce((a, x) => a + spokenOf(x), 0);
+  const estSec = Math.max(1, Math.round(totalChars / CHARS_PER_SECOND));
+  let from = 0;
   sections.forEach((x, i) => {
-    used += weights[i];
-    const to = Math.min(Math.max(Math.round((used / total) * sec), from + 1), sec - (sections.length - 1 - i));
+    const dur = i === sections.length - 1 ? Math.max(1, estSec - from) : Math.max(x.missing ? 0 : 1, Math.round(spokenOf(x) / CHARS_PER_SECOND));
     x.from = from;
-    x.to = to;
-    from = to;
+    x.to = from + dur;
+    from = x.to;
   });
 
-  const voice = sections.map((x) => x.say).join('\n');
-  const spoken = length(voice.replace(/【[^】]*】/g, '').replace(/\s/g, ''));
+  const voice = sections.filter((x) => x.say).map((x) => x.say).join('\n');
   const room = Math.round(sec * CHARS_PER_SECOND);
-  const blanks = own.length ? 0 : count;
-  let advice = `按每秒约 ${CHARS_PER_SECOND} 个字估算，${duration}大约能讲 ${room} 字，现有口播 ${spoken} 字。`;
-  if (spoken > room) advice += '内容偏长，建议删减要点或换更长的时长。';
-  else if (blanks) advice += `请把 ${blanks} 处【】换成你的内容。`;
-  else if (spoken < room * 0.7) advice += `还可以补充约 ${room - spoken} 字的例子或细节。`;
-  if (all.length > own.length) advice = `${duration}最多放 ${max} 个要点，后面的 ${all.length - own.length} 个没有放进脚本。${advice}`;
-  return { sections: sections.map((x) => ({ ...x, time: `${clock(x.from)} - ${clock(x.to)}` })), voice, advice };
+  const complete = missing.length === 0;
+  let advice = `按每秒约 ${CHARS_PER_SECOND} 个字估算，现有口播 ${totalChars} 字，约 ${estSec} 秒；${duration}大约能讲 ${room} 字。`;
+  if (!complete) advice += `脚本还不完整：有 ${missing.length} 处要点没填，口播稿里已省略待填段，补上要点后重新生成。`;
+  if (overflow) advice += `你填了 ${all.length} 个要点，超过${duration}建议的 ${max} 个，已全部保留没有删除；建议删减要点或换更长时长。`;
+  if (totalChars > room) advice += '内容偏长，照着念会超时。';
+  else if (complete && totalChars < room * 0.7) advice += `还可以补充约 ${room - totalChars} 字的例子或细节。`;
+  return {
+    sections: sections.map((x) => ({ ...x, time: x.missing ? '待填，不计时' : `${clock(x.from)} - ${clock(x.to)}` })),
+    voice, advice, complete, missing, overflow, totalChars, estSec, room,
+  };
 }

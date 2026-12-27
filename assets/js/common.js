@@ -1,7 +1,7 @@
 // 全站公共部分：导航、页脚、复制、表单和结果渲染。
 export const WECHAT = 'yishijiedejianshang7';
 const page = typeof document !== 'undefined' ? document.body.dataset.page : '';
-const NAV = [['index', '首页', '首页'], ['topics', '选题', '选题灵感'], ['titles', '标题', '标题封面'], ['script', '脚本', '视频脚本'], ['rewrite', '改写', '内容改写']];
+const NAV = [['index', '首页', '首页'], ['topics', '选题', '选题灵感'], ['titles', '标题', '标题封面'], ['script', '脚本', '视频脚本'], ['rewrite', '适配', '格式适配']];
 const href = (p) => (p === 'index' ? 'index.html' : `${p}.html`);
 
 /** 创建元素。文字一律走 textContent，用户输入不会被当成 HTML。 */
