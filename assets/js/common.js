@@ -96,6 +96,13 @@ export function setupTool({ validate, build }) {
   $('copy-all').addEventListener('click', () => copyText(allText));
 }
 
+// 百度统计：只在正式网址上加载，本地预览和测试不计数。换域名时同步修改这里。
+const STATS_HOST = 'kik728783-boop.github.io';
+if (page && location.hostname === STATS_HOST) {
+  window._hmt = window._hmt || [];
+  document.head.append(el('script', { src: 'https://hm.baidu.com/hm.js?70d7baf9646f255f902cda7cd3f8430b', async: '' }));
+}
+
 if (page) {
   document.getElementById('site-header').append(
     el('div', { class: 'top' }, el('div', { class: 'wrap' },
