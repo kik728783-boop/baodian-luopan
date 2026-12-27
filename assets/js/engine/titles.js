@@ -32,10 +32,12 @@ const isSentence = (t) => /[？?！!]$/.test(t) || /(怎么办|为什么|怎么|
 /** 从主题抽核心词做封面：去掉疑问尾巴和虚词，截到 8 字内。 */
 function coreWord(theme) {
   let t = trimEnd(theme).replace(/(怎么办|为什么|怎么弄|怎么|如何|吗|呢|教程|方法|技巧)$/, '');
-  t = t.replace(/^(新手做|新手|小白|如何|怎么|关于|聊聊)/, '').replace(/(怎么|如何)/g, '').replace(/总/g, '');
+  // 不无条件删「总」：总结/总裁/总预算等正常词保留。仅在封面 8 字截断时，
+  // 明确的副词搭配「总换脸/总出错/总卡住」去掉副词「总」，保住核心名词+动词不被截断。
+  t = t.replace(/^(新手做|新手|小白|如何|怎么|关于|聊聊)/, '').replace(/(怎么|如何)/g, '').replace(/总(?=换脸|出错|卡住|失败|变样)/g, '');
   const chars = [...t];
   const cut = chars.length > 8 ? chars.slice(0, 8).join('') : t;
-  return cut.replace(/[不总做厨]$/, '');
+  return cut.replace(/[不做厨]$/, '');
 }
 /** 小红书自动精简：先换短句式，仍超就截核心词+短尾，保证 ≤20 字。 */
 function shortenXhs(text, theme, variant = 0) {
@@ -49,7 +51,8 @@ function shortenXhs(text, theme, variant = 0) {
 /** 整句主题抽核心主语：去疑问尾巴和“新手做/如何”等前缀，保留主题含义，截 12 字。 */
 function subjectOf(theme) {
   let t = trimEnd(theme).replace(/(怎么办|为什么|怎么弄|怎么解决|怎么|如何|吗|呢)$/, '');
-  t = t.replace(/^(新手做|新手|小白|如何|怎么|关于|聊聊)/, '').replace(/(怎么|如何)/g, '').replace(/总/g, '');
+  // 不删「总」：主语保留原意（总换脸/总结/总裁/总预算均完整保留）。
+  t = t.replace(/^(新手做|新手|小白|如何|怎么|关于|聊聊)/, '').replace(/(怎么|如何)/g, '');
   const chars = [...t];
   return (chars.length > 12 ? chars.slice(0, 12).join('') : t).replace(/[不做]$/, '') || theme;
 }
